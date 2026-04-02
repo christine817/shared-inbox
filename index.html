@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hivedesk – Shared Inbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; background: #f5f5f3; color: #1a1a18; }
+
+  .app { display: flex; height: 100vh; background: #f5f5f3; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar { width: 210px; min-width: 210px; background: #ebebea; border-right: 0.5px solid #d6d4cc; display: flex; flex-direction: column; padding: 12px 0; }
+  .sidebar-logo { padding: 4px 14px 16px; font-size: 15px; font-weight: 600; color: #1a1a18; display: flex; align-items: center; gap: 8px; }
+  .logo-dot { width: 22px; height: 22px; background: #378ADD; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .logo-dot svg { width: 13px; height: 13px; fill: white; }
+  .sidebar-section { padding: 0 8px 8px; }
+  .sidebar-label { font-size: 10px; font-weight: 600; color: #888780; text-transform: uppercase; letter-spacing: 0.08em; padding: 0 6px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; color: #5f5e5a; font-size: 13px; transition: background 0.1s; user-select: none; }
+  .nav-item:hover { background: #dddcda; }
+  .nav-item.active { background: #ffffff; color: #1a1a18; font-weight: 500; }
+  .nav-item .badge { margin-left: auto; background: #378ADD; color: white; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center; }
+  .nav-item .badge.red { background: #E24B4A; }
+  .nav-icon { width: 15px; height: 15px; opacity: 0.55; flex-shrink: 0; }
+  .nav-item.active .nav-icon { opacity: 1; }
+  .dept-chip { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 8px; cursor: pointer; font-size: 12px; color: #5f5e5a; }
+  .dept-chip:hover { background: #dddcda; }
+  .dept-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .sidebar-divider { border: none; border-top: 0.5px solid #d6d4cc; margin: 8px 0; }
+  .user-row { margin-top: auto; padding: 8px 8px 0; }
+
+  /* INBOX LIST */
+  .inbox-list { width: 285px; min-width: 285px; background: #ffffff; border-right: 0.5px solid #d6d4cc; display: flex; flex-direction: column; }
+  .inbox-header { padding: 14px 14px 10px; border-bottom: 0.5px solid #e8e8e6; }
+  .inbox-title { font-size: 15px; font-weight: 600; color: #1a1a18; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+  .inbox-count { font-size: 12px; color: #888780; font-weight: 400; }
+  .search-wrap { position: relative; margin-bottom: 8px; }
+  .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: #888780; pointer-events: none; }
+  .search-box { width: 100%; padding: 6px 10px 6px 30px; border-radius: 8px; border: 0.5px solid #d6d4cc; background: #f5f5f3; font-size: 12px; color: #1a1a18; outline: none; font-family: inherit; }
+  .search-box:focus { border-color: #378ADD; background: #fff; }
+  .inbox-filters { display: flex; gap: 4px; }
+  .filter-btn { padding: 4px 10px; border-radius: 20px; border: 0.5px solid #d6d4cc; background: transparent; font-size: 11px; color: #5f5e5a; cursor: pointer; transition: all 0.1s; font-family: inherit; }
+  .filter-btn.active { background: #378ADD; border-color: #378ADD; color: white; }
+  .filter-btn:hover:not(.active) { background: #f5f5f3; }
+  .inbox-scroll { flex: 1; overflow-y: auto; }
+
+  /* EMAIL ITEMS */
+  .email-item { padding: 12px 14px; border-bottom: 0.5px solid #f0efed; cursor: pointer; transition: background 0.1s; position: relative; }
+  .email-item:hover { background: #f8f8f7; }
+  .email-item.active { background: #EBF4FD; }
+  .email-item.unread .e-sender { font-weight: 600; }
+  .email-item.unread::before { content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 3px; height: 40%; background: #378ADD; border-radius: 0 2px 2px 0; }
+  .email-top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  .e-sender { font-size: 13px; color: #1a1a18; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .e-time { font-size: 11px; color: #888780; flex-shrink: 0; }
+  .e-subject { font-size: 12px; color: #5f5e5a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 5px; }
+  .e-meta { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .tag { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 500; }
+  .tag-support { background: #E1F5EE; color: #0F6E56; }
+  .tag-leads { background: #E6F1FB; color: #185FA5; }
+  .tag-billing { background: #FAEEDA; color: #854F0B; }
+  .tag-tech { background: #EEEDFE; color: #3C3489; }
+  .tag-sales { background: #FAECE7; color: #993C1D; }
+  .tag-hr { background: #FBEAF0; color: #72243E; }
+  .tag-urgent { background: #FCEBEB; color: #A32D2D; }
+  .tag-vip { background: #EEEDFE; color: #534AB7; }
+  .assigned-avatar { width: 17px; height: 17px; border-radius: 50%; font-size: 8px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; color: white; margin-left: auto; }
+
+  /* EMAIL DETAIL */
+  .email-detail { flex: 1; display: flex; flex-direction: column; background: #ffffff; min-width: 0; }
+  .detail-header { padding: 14px 18px; border-bottom: 0.5px solid #e8e8e6; }
+  .detail-subject { font-size: 16px; font-weight: 600; color: #1a1a18; margin-bottom: 10px; }
+  .detail-meta-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .detail-sender-info { flex: 1; }
+  .sender-name { font-size: 13px; font-weight: 500; color: #1a1a18; }
+  .sender-email-text { font-size: 12px; color: #888780; }
+  .detail-actions { display: flex; gap: 6px; align-items: center; }
+  .action-btn { padding: 5px 11px; border-radius: 8px; border: 0.5px solid #d6d4cc; background: transparent; font-size: 12px; color: #5f5e5a; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: background 0.1s; font-family: inherit; }
+  .action-btn:hover { background: #f5f5f3; }
+  .action-btn.primary { background: #378ADD; border-color: #378ADD; color: white; }
+  .action-btn.primary:hover { background: #185FA5; }
+  .detail-tags-bar { display: flex; gap: 6px; align-items: center; padding: 7px 18px; border-bottom: 0.5px solid #e8e8e6; background: #f8f8f7; flex-wrap: wrap; }
+  .detail-tags-bar .label { font-size: 11px; color: #888780; }
+  .inbox-badge { font-size: 11px; color: #888780; margin-left: auto; }
+  .status-indicator { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #5f5e5a; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot-open { background: #378ADD; }
+  .dot-pending { background: #EF9F27; }
+  .dot-snoozed { background: #888780; }
+  .dot-closed { background: #639922; }
+
+  /* EMAIL BODY */
+  .email-body-area { flex: 1; overflow-y: auto; padding: 20px 18px; }
+  .email-body { font-size: 13px; color: #5f5e5a; line-height: 1.75; max-width: 640px; }
+  .email-body p { margin-bottom: 12px; }
+
+  /* REPLY */
+  .reply-area { border-top: 0.5px solid #e8e8e6; padding: 12px 18px; }
+  .reply-box { border: 0.5px solid #d6d4cc; border-radius: 12px; padding: 10px 14px; background: #f8f8f7; }
+  .reply-box.note-mode { background: #FAEEDA; border-color: #BA7517; }
+  .reply-input { width: 100%; border: none; background: transparent; font-size: 13px; color: #1a1a18; resize: none; outline: none; font-family: inherit; line-height: 1.6; }
+  .reply-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .reply-tools { display: flex; gap: 6px; }
+  .reply-tool { width: 28px; height: 28px; border-radius: 8px; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #888780; font-size: 13px; }
+  .reply-tool:hover { background: #ebebea; color: #5f5e5a; }
+
+  /* RIGHT PANEL */
+  .right-panel { width: 225px; min-width: 225px; background: #f5f5f3; border-left: 0.5px solid #d6d4cc; display: flex; flex-direction: column; padding: 14px 12px; gap: 18px; overflow-y: auto; }
+  .panel-title { font-size: 10px; font-weight: 600; color: #888780; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 7px; }
+  .panel-select { width: 100%; padding: 6px 10px; border-radius: 8px; border: 0.5px solid #d6d4cc; background: #ffffff; font-size: 12px; color: #1a1a18; outline: none; font-family: inherit; cursor: pointer; }
+  .status-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .status-btn { padding: 5px; border-radius: 8px; border: 0.5px solid #d6d4cc; background: #ffffff; font-size: 11px; color: #5f5e5a; cursor: pointer; text-align: center; transition: all 0.1s; font-family: inherit; }
+  .status-btn:hover { border-color: #b4b2a9; }
+  .status-btn.active-s { background: #EAF3DE; border-color: #639922; color: #3B6D11; font-weight: 500; }
+  .tag-add-area { display: flex; flex-wrap: wrap; gap: 4px; }
+  .removable-tag { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; cursor: pointer; }
+  .add-tag-btn { padding: 3px 8px; border-radius: 10px; border: 0.5px dashed #b4b2a9; background: transparent; font-size: 11px; color: #888780; cursor: pointer; font-family: inherit; }
+  .add-tag-btn:hover { background: #ebebea; }
+  .activity-feed { display: flex; flex-direction: column; gap: 10px; }
+  .activity-item { display: flex; gap: 7px; align-items: flex-start; }
+  .act-avatar { width: 22px; height: 22px; border-radius: 50%; font-size: 9px; font-weight: 600; display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0; margin-top: 1px; }
+  .act-text { font-size: 11px; color: #5f5e5a; line-height: 1.5; }
+  .act-text strong { color: #1a1a18; font-weight: 500; }
+  .act-time { font-size: 10px; color: #888780; }
+  .notify-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .notify-label { font-size: 12px; color: #5f5e5a; }
+  .toggle { width: 32px; height: 18px; background: #b4b2a9; border-radius: 10px; position: relative; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+  .toggle.on { background: #378ADD; }
+  .toggle::after { content: ''; position: absolute; width: 14px; height: 14px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: left 0.2s; }
+  .toggle.on::after { left: 16px; }
+
+  /* EMPTY STATE */
+  .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #888780; font-size: 13px; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-dot">
+        <svg viewBox="0 0 12 12"><path d="M2 2h3.5v3.5H2V2zm4.5 0H10v3.5H6.5V2zM2 6.5h3.5V10H2V6.5zm4.5 0H10V10H6.5V6.5z"/></svg>
+      </div>
+      Hivedesk
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Inboxes</div>
+      <div class="nav-item active" onclick="switchView('all', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M1 3h14v2H1V3zm0 4h14v2H1V7zm0 4h14v2H1v-2z"/></svg>
+        All inboxes <span class="badge" id="badge-all">12</span>
+      </div>
+      <div class="nav-item" onclick="switchView('support', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 2a5 5 0 010 10A5 5 0 018 3zm0 2a3 3 0 100 6 3 3 0 000-6z"/></svg>
+        Customer support <span class="badge red">5</span>
+      </div>
+      <div class="nav-item" onclick="switchView('leads', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 8a3 3 0 100-6 3 3 0 000 6zm0 1c-3.3 0-6 1.8-6 4v1h12v-1c0-2.2-2.7-4-6-4z"/></svg>
+        Leads & inquiries <span class="badge">7</span>
+      </div>
+      <div class="nav-item" onclick="switchView('assigned', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M13 2H3a1 1 0 00-1 1v10a1 1 0 001 1h5l2 2 2-2h3a1 1 0 001-1V3a1 1 0 00-1-1zM7 11L4 8l1.4-1.4L7 8.2l3.6-3.6L12 6l-5 5z"/></svg>
+        Assigned to me <span class="badge">3</span>
+      </div>
+    </div>
+
+    <hr class="sidebar-divider">
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Departments</div>
+      <div class="dept-chip"><div class="dept-dot" style="background:#378ADD"></div> Customer Support</div>
+      <div class="dept-chip"><div class="dept-dot" style="background:#1D9E75"></div> Sales</div>
+      <div class="dept-chip"><div class="dept-dot" style="background:#BA7517"></div> Billing</div>
+      <div class="dept-chip"><div class="dept-dot" style="background:#534AB7"></div> Technical</div>
+      <div class="dept-chip"><div class="dept-dot" style="background:#D4537E"></div> HR</div>
+    </div>
+
+    <hr class="sidebar-divider">
+
+    <div class="sidebar-section">
+      <div class="nav-item" onclick="switchView('snoozed', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm1 7.4V4H7v5.4l3.3 2 1-1.7L9 8.4z"/></svg>
+        Snoozed
+      </div>
+      <div class="nav-item" onclick="switchView('closed', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M13 2H3L2 12l6 2 6-2L13 2zm-5 9l-3-3 1.4-1.4L8 8.2l3.6-3.6L13 6l-5 5z"/></svg>
+        Closed
+      </div>
+    </div>
+
+    <div class="user-row">
+      <div class="nav-item">
+        <div style="width:24px;height:24px;border-radius:50%;background:#D4537E;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:white;flex-shrink:0;">MR</div>
+        <span style="font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1a1a18;">Maria Reyes</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- INBOX LIST -->
+  <div class="inbox-list">
+    <div class="inbox-header">
+      <div class="inbox-title">
+        <span id="inboxTitle">All inboxes</span>
+        <span class="inbox-count" id="inboxCount">12 open</span>
+      </div>
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M11.4 10l2.8 2.8-1.4 1.4L10 11.4A6 6 0 112 8a6 6 0 019.4 2zm-1.4 0A4 4 0 108 12a4 4 0 001.97-2z"/></svg>
+        <input class="search-box" id="searchInput" placeholder="Search emails..." oninput="onSearch()">
+      </div>
+      <div class="inbox-filters" id="filterBtns">
+        <button class="filter-btn active" onclick="applyFilter('all', this)">All</button>
+        <button class="filter-btn" onclick="applyFilter('mine', this)">Mine</button>
+        <button class="filter-btn" onclick="applyFilter('unread', this)">Unread</button>
+        <button class="filter-btn" onclick="applyFilter('urgent', this)">Urgent</button>
+      </div>
+    </div>
+    <div class="inbox-scroll" id="emailList"></div>
+  </div>
+
+  <!-- EMAIL DETAIL -->
+  <div class="email-detail">
+    <div class="detail-header">
+      <div class="detail-subject" id="detailSubject">Pricing inquiry for Enterprise plan</div>
+      <div class="detail-meta-row">
+        <div class="detail-sender-info">
+          <div class="sender-name" id="detailSender">Carlos Mendoza</div>
+          <div class="sender-email-text" id="detailEmail">carlos.mendoza@techcorp.ph</div>
+        </div>
+        <div class="detail-actions">
+          <button class="action-btn" onclick="toggleNoteMode()">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M14 1H2a1 1 0 00-1 1v10a1 1 0 001 1h5l2 2 2-2h3a1 1 0 001-1V2a1 1 0 00-1-1z"/></svg>
+            Note
+          </button>
+          <button class="action-btn" onclick="assignToMe()">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 8a3 3 0 100-6 3 3 0 000 6zm0 1c-3.3 0-6 1.8-6 4v1h12v-1c0-2.2-2.7-4-6-4z"/></svg>
+            Assign
+          </button>
+          <button class="action-btn primary" onclick="markResolved()">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M13 2L6 11 3 8 1.4 9.6l4.6 4.4 8.6-10.6L13 2z"/></svg>
+            Resolve
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-tags-bar">
+      <span class="label">Tags:</span>
+      <span class="tag tag-leads" id="tagLeads">leads</span>
+      <span class="tag tag-sales" id="tagSales">sales</span>
+      <span class="inbox-badge" id="inboxBadge">Inbox: Leads &amp; inquiries</span>
+      <span class="status-indicator">
+        <span class="status-dot dot-open" id="statusDot"></span>
+        <span id="statusLabel">Open</span>
+      </span>
+    </div>
+
+    <div class="email-body-area">
+      <div class="email-body" id="detailBody">
+        <p>Hi there,</p>
+        <p>I came across your platform while researching solutions for our growing customer operations team. We currently have around 45 agents across 3 locations and are looking for a scalable shared inbox solution that integrates well with our existing CRM.</p>
+        <p>Could you share pricing details for the Enterprise plan? We're particularly interested in:</p>
+        <p>• Custom domain email routing<br>• Role-based permissions per department<br>• SLA tracking &amp; reporting<br>• API access for CRM integration (HubSpot)</p>
+        <p>We're targeting to make a decision by end of the month. Looking forward to your response.</p>
+        <p>Best regards,<br><strong>Carlos Mendoza</strong><br>Head of Customer Operations, TechCorp PH</p>
+      </div>
+    </div>
+
+    <div class="reply-area">
+      <div class="reply-box" id="replyBox">
+        <textarea class="reply-input" id="replyInput" rows="3" placeholder="Write a reply... use @mention to tag a teammate"></textarea>
+        <div class="reply-footer">
+          <div class="reply-tools">
+            <button class="reply-tool" title="Attach file">📎</button>
+            <button class="reply-tool" title="Use template">📄</button>
+            <button class="reply-tool" title="Tag teammate" onclick="insertMention()">@</button>
+          </div>
+          <button class="action-btn primary" onclick="sendReply()">Send reply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div>
+      <div class="panel-title">Assigned to</div>
+      <select class="panel-select" id="assignedSelect" onchange="onAssignChange()">
+        <option value="">— Unassigned —</option>
+        <option value="Maria Reyes (Sales)" selected>Maria Reyes (Sales)</option>
+        <option value="Juan Cruz (Support)">Juan Cruz (Support)</option>
+        <option value="Ana Santos (Billing)">Ana Santos (Billing)</option>
+        <option value="Paolo Dela Cruz (Tech)">Paolo Dela Cruz (Tech)</option>
+        <option value="Lea Villanueva (HR)">Lea Villanueva (HR)</option>
+      </select>
+    </div>
+
+    <div>
+      <div class="panel-title">Department</div>
+      <select class="panel-select" id="deptSelect" onchange="onDeptChange()">
+        <option>Sales</option>
+        <option>Customer Support</option>
+        <option>Billing</option>
+        <option>Technical</option>
+        <option>HR</option>
+      </select>
+    </div>
+
+    <div>
+      <div class="panel-title">Status</div>
+      <div class="status-btns">
+        <button class="status-btn active-s" id="btn-open" onclick="setStatus('open')">Open</button>
+        <button class="status-btn" id="btn-pending" onclick="setStatus('pending')">Pending</button>
+        <button class="status-btn" id="btn-snoozed" onclick="setStatus('snoozed')">Snoozed</button>
+        <button class="status-btn" id="btn-closed" onclick="setStatus('closed')">Closed</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">Tags</div>
+      <div class="tag-add-area" id="tagArea">
+        <span class="removable-tag tag-leads" onclick="this.remove()">leads ×</span>
+        <span class="removable-tag tag-sales" onclick="this.remove()">sales ×</span>
+        <button class="add-tag-btn" onclick="addTag()">+ Add tag</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">Activity</div>
+      <div class="activity-feed" id="activityFeed">
+        <div class="activity-item">
+          <div class="act-avatar" style="background:#D4537E;">MR</div>
+          <div>
+            <div class="act-text"><strong>Maria</strong> assigned to herself</div>
+            <div class="act-time">2 min ago</div>
+          </div>
+        </div>
+        <div class="activity-item">
+          <div class="act-avatar" style="background:#378ADD;">JC</div>
+          <div>
+            <div class="act-text"><strong>Juan</strong> tagged <strong>Sales</strong></div>
+            <div class="act-time">5 min ago</div>
+          </div>
+        </div>
+        <div class="activity-item">
+          <div class="act-avatar" style="background:#639922;">AS</div>
+          <div>
+            <div class="act-text">Email received from Carlos</div>
+            <div class="act-time">12 min ago</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">Notifications</div>
+      <div class="notify-row">
+        <span class="notify-label">New replies</span>
+        <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+      </div>
+      <div class="notify-row">
+        <span class="notify-label">Assignments</span>
+        <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+      </div>
+      <div class="notify-row">
+        <span class="notify-label">Mentions</span>
+        <div class="toggle" onclick="this.classList.toggle('on')"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const emails = [
+  { id:1, sender:'Carlos Mendoza', email:'carlos.mendoza@techcorp.ph', subject:'Pricing inquiry for Enterprise plan', time:'2m', tags:['leads','sales'], assigned:'MR', assignedBg:'#D4537E', unread:true, status:'open', inbox:'leads', body:'<p>Hi there,</p><p>I came across your platform while researching solutions for our growing customer operations team. We currently have around 45 agents across 3 locations and are looking for a scalable shared inbox solution that integrates well with our existing CRM.</p><p>Could you share pricing details for the Enterprise plan? We\'re particularly interested in:</p><p>• Custom domain email routing<br>• Role-based permissions per department<br>• SLA tracking &amp; reporting<br>• API access for CRM integration (HubSpot)</p><p>We\'re targeting to make a decision by end of the month.</p><p>Best regards,<br><strong>Carlos Mendoza</strong><br>Head of Customer Operations, TechCorp PH</p>' },
+  { id:2, sender:'Mira Santos', email:'mira.santos@shop.ph', subject:'Order not received – ticket #40821', time:'8m', tags:['support'], assigned:'JC', assignedBg:'#378ADD', unread:true, status:'open', inbox:'support', body:'<p>Good morning,</p><p>I placed an order (ticket #40821) three days ago and was told it would arrive within 24–48 hours. It still hasn\'t arrived and tracking shows "in transit" since Tuesday.</p><p>Can someone please check on this and give me an update? I need this urgently for an event this Saturday.</p><p>Thank you,<br><strong>Mira Santos</strong></p>' },
+  { id:3, sender:'Raymond Ocampo', email:'r.ocampo@globalfinance.com', subject:'Partnership proposal – co-marketing opportunity', time:'22m', tags:['leads'], assigned:null, assignedBg:null, unread:true, status:'open', inbox:'leads', body:'<p>Hello,</p><p>I\'m Raymond from Global Finance PH. We\'ve been following your growth and believe there\'s a strong co-marketing opportunity between our two brands.</p><p>We have a network of 20,000 SME clients across the Philippines who could benefit from your platform. Would you be open to a quick call to explore this?</p><p>Warm regards,<br><strong>Raymond Ocampo</strong><br>Partnerships Lead, Global Finance PH</p>' },
+  { id:4, sender:'Liza Fuentes', email:'liza.fuentes@gmail.com', subject:'Billing issue – charged twice this month', time:'1h', tags:['billing','support'], assigned:'AS', assignedBg:'#639922', unread:false, status:'pending', inbox:'support', body:'<p>Hi,</p><p>I just reviewed my credit card statement and noticed two charges from your service this month — both on the same date. I should only have been charged once for my monthly subscription.</p><p>Please refund the duplicate charge at your earliest convenience.</p><p>Thanks,<br><strong>Liza Fuentes</strong></p>' },
+  { id:5, sender:'Bong Aquino', email:'bong@startupph.io', subject:'Can you demo the product next week?', time:'2h', tags:['leads','sales'], assigned:'MR', assignedBg:'#D4537E', unread:false, status:'open', inbox:'leads', body:'<p>Hi team,</p><p>We\'re a 12-person startup currently evaluating shared inbox tools for our support and sales ops. We\'ve shortlisted you alongside two other providers.</p><p>Would someone be available for a 30-min product demo next Tuesday or Wednesday afternoon (Manila time)?</p><p>Thanks,<br><strong>Bong Aquino</strong><br>CEO, Startup PH</p>' },
+  { id:6, sender:'Grace Tan', email:'grace.tan@university.edu.ph', subject:'Student discount available?', time:'3h', tags:['support'], assigned:null, assignedBg:null, unread:false, status:'open', inbox:'support', body:'<p>Hello,</p><p>I\'m a student at UP Diliman and I\'m building a small project that could really benefit from your platform. Do you offer any student or academic discounts?</p><p>Thank you in advance!</p><p>Grace Tan</p>' },
+  { id:7, sender:'Felix Lim', email:'felix.lim@enterprise.com', subject:'SLA requirements for your platform', time:'4h', tags:['leads','tech'], assigned:'PD', assignedBg:'#534AB7', unread:false, status:'pending', inbox:'leads', body:'<p>Hi,</p><p>We\'re evaluating your platform for enterprise use and need to understand your SLA commitments — specifically uptime guarantees, support response times, and incident escalation procedures.</p><p>Could you share your SLA documentation?</p><p>Best,<br><strong>Felix Lim</strong><br>IT Director</p>' },
+];
+
+let activeId = 1;
+let currentView = 'all';
+let currentFilter = 'all';
+
+function getFilteredEmails() {
+  let list = emails;
+  if (currentView === 'support') list = list.filter(e => e.tags.includes('support'));
+  else if (currentView === 'leads') list = list.filter(e => e.tags.includes('leads'));
+  else if (currentView === 'assigned') list = list.filter(e => e.assigned === 'MR');
+  else if (currentView === 'snoozed') list = list.filter(e => e.status === 'snoozed');
+  else if (currentView === 'closed') list = list.filter(e => e.status === 'closed');
+  if (currentFilter === 'mine') list = list.filter(e => e.assigned === 'MR');
+  else if (currentFilter === 'unread') list = list.filter(e => e.unread);
+  else if (currentFilter === 'urgent') list = list.filter(e => e.tags.includes('urgent'));
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  if (q) list = list.filter(e => e.sender.toLowerCase().includes(q) || e.subject.toLowerCase().includes(q));
+  return list;
+}
+
+function renderEmails() {
+  const list = getFilteredEmails();
+  const el = document.getElementById('emailList');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty-state"><div>📭</div><div>No emails here</div></div>';
+    return;
+  }
+  el.innerHTML = list.map(e => `
+    <div class="email-item ${e.unread ? 'unread' : ''} ${e.id === activeId ? 'active' : ''}" onclick="openEmail(${e.id})">
+      <div class="email-top">
+        <span class="e-sender">${e.sender}</span>
+        <span class="e-time">${e.time}</span>
+      </div>
+      <div class="e-subject">${e.subject}</div>
+      <div class="e-meta">
+        ${e.tags.map(t => `<span class="tag tag-${t}">${t}</span>`).join('')}
+        ${e.assigned ? `<div class="assigned-avatar" style="background:${e.assignedBg};">${e.assigned}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function openEmail(id) {
+  activeId = id;
+  const e = emails.find(x => x.id === id);
+  if (!e) return;
+  e.unread = false;
+  document.getElementById('detailSubject').textContent = e.subject;
+  document.getElementById('detailSender').textContent = e.sender;
+  document.getElementById('detailEmail').textContent = e.email;
+  document.getElementById('detailBody').innerHTML = e.body;
+  document.getElementById('inboxBadge').innerHTML = 'Inbox: ' + (e.inbox === 'leads' ? 'Leads &amp; inquiries' : 'Customer support');
+  updateStatusUI(e.status);
+  renderEmails();
+}
+
+function switchView(view, el) {
+  currentView = view;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+  const titles = { all:'All inboxes', support:'Customer support', leads:'Leads & inquiries', assigned:'Assigned to me', snoozed:'Snoozed', closed:'Closed' };
+  document.getElementById('inboxTitle').textContent = titles[view] || 'All inboxes';
+  renderEmails();
+  const list = getFilteredEmails();
+  document.getElementById('inboxCount').textContent = list.length + ' open';
+}
+
+function applyFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderEmails();
+}
+
+function onSearch() { renderEmails(); }
+
+function setStatus(s) {
+  const e = emails.find(x => x.id === activeId);
+  if (e) e.status = s;
+  updateStatusUI(s);
+  addActivity('Maria changed status to <strong>' + s + '</strong>');
+}
+
+function updateStatusUI(s) {
+  ['open','pending','snoozed','closed'].forEach(x => {
+    const b = document.getElementById('btn-' + x);
+    if (b) b.classList.remove('active-s');
+  });
+  const active = document.getElementById('btn-' + s);
+  if (active) active.classList.add('active-s');
+  const dot = document.getElementById('statusDot');
+  const label = document.getElementById('statusLabel');
+  dot.className = 'status-dot dot-' + s;
+  label.textContent = s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function addActivity(text) {
+  const feed = document.getElementById('activityFeed');
+  const item = document.createElement('div');
+  item.className = 'activity-item';
+  item.innerHTML = `<div class="act-avatar" style="background:#D4537E;">MR</div><div><div class="act-text">${text}</div><div class="act-time">just now</div></div>`;
+  feed.insertBefore(item, feed.firstChild);
+}
+
+function onAssignChange() {
+  const val = document.getElementById('assignedSelect').value;
+  if (val) addActivity('Assigned to <strong>' + val.split(' (')[0] + '</strong>');
+}
+
+function onDeptChange() {
+  const val = document.getElementById('deptSelect').value;
+  addActivity('Department changed to <strong>' + val + '</strong>');
+}
+
+function markResolved() {
+  setStatus('closed');
+  addActivity('Maria <strong>resolved</strong> this conversation');
+}
+
+function assignToMe() {
+  document.getElementById('assignedSelect').value = 'Maria Reyes (Sales)';
+  addActivity('Maria <strong>assigned</strong> this to herself');
+}
+
+function addTag() {
+  const tags = ['urgent','vip','follow-up','bug','feature','priority'];
+  const classes = ['tag-urgent','tag-vip','tag-support','tag-tech','tag-sales','tag-billing'];
+  const i = Math.floor(Math.random() * tags.length);
+  const area = document.getElementById('tagArea');
+  const span = document.createElement('span');
+  span.className = 'removable-tag ' + classes[i];
+  span.textContent = tags[i] + ' ×';
+  span.onclick = () => span.remove();
+  area.insertBefore(span, area.lastElementChild);
+  addActivity('Maria added tag <strong>' + tags[i] + '</strong>');
+}
+
+function insertMention() {
+  const ta = document.getElementById('replyInput');
+  ta.value += '@';
+  ta.focus();
+}
+
+let noteMode = false;
+function toggleNoteMode() {
+  noteMode = !noteMode;
+  const box = document.getElementById('replyBox');
+  const ta = document.getElementById('replyInput');
+  if (noteMode) {
+    box.classList.add('note-mode');
+    ta.placeholder = 'Write an internal note... (only visible to your team)';
+  } else {
+    box.classList.remove('note-mode');
+    ta.placeholder = 'Write a reply... use @mention to tag a teammate';
+  }
+  ta.focus();
+}
+
+function sendReply() {
+  const ta = document.getElementById('replyInput');
+  if (!ta.value.trim()) return;
+  const action = noteMode ? 'left an internal note' : 'sent a reply';
+  addActivity('Maria ' + action);
+  ta.value = '';
+  if (noteMode) toggleNoteMode();
+}
+
+renderEmails();
+</script>
+</body>
+</html>
